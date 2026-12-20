@@ -35,6 +35,18 @@ enum WallpaperStyle: String, CaseIterable, Identifiable {
     }
 }
 
+struct ExternalAppItem: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let category: String
+    let scheme: String
+    let icon: String
+    let colors: [Color]
+
+    static func == (lhs: ExternalAppItem, rhs: ExternalAppItem) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
 @Observable
 final class CarPlayStore {
     var activeRoute: CarPlayRoute = .dashboard
@@ -51,6 +63,49 @@ final class CarPlayStore {
 
     var batteryLevel: Float = UIDevice.current.batteryLevel
     var isCharging: Bool = UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
+
+    // Selectable External iPhone Apps
+    let allExternalApps: [ExternalAppItem] = [
+        ExternalAppItem(id: "spotify",      name: "Spotify",       category: "Music & Audio", scheme: "spotify://",      icon: "waveform.circle.fill",  colors: [Color(red: 0.11, green: 0.73, blue: 0.33), Color(red: 0.06, green: 0.48, blue: 0.22)]),
+        ExternalAppItem(id: "ytmusic",      name: "YT Music",      category: "Music & Audio", scheme: "youtubemusic://", icon: "play.circle.fill",      colors: [.red, Color(red: 0.75, green: 0.05, blue: 0.12)]),
+        ExternalAppItem(id: "anghami",      name: "Anghami",       category: "Music & Audio", scheme: "anghami://",      icon: "music.quarternote.3",   colors: [.purple, .pink]),
+        ExternalAppItem(id: "soundcloud",   name: "SoundCloud",    category: "Music & Audio", scheme: "soundcloud://",   icon: "cloud.fill",            colors: [.orange, .red]),
+        ExternalAppItem(id: "podcasts",     name: "Podcasts",      category: "Music & Audio", scheme: "podcasts://",     icon: "antenna.radiowaves.left.and.right", colors: [.purple, .indigo]),
+        ExternalAppItem(id: "audible",      name: "Audible",       category: "Music & Audio", scheme: "audible://",      icon: "book.fill",             colors: [.orange, .yellow]),
+        ExternalAppItem(id: "youtube",      name: "YouTube",       category: "Music & Audio", scheme: "youtube://",      icon: "play.rectangle.fill",   colors: [.red, Color(red: 0.8, green: 0.0, blue: 0.0)]),
+        ExternalAppItem(id: "gmaps",        name: "Google Maps",   category: "Navigation",    scheme: "comgooglemaps://",icon: "map.fill",              colors: [.blue, .green]),
+        ExternalAppItem(id: "waze",         name: "Waze",          category: "Navigation",    scheme: "waze://",         icon: "car.fill",              colors: [.cyan, .blue]),
+        ExternalAppItem(id: "applemaps",    name: "Apple Maps",    category: "Navigation",    scheme: "maps://",         icon: "location.fill",         colors: [.green, .blue]),
+        ExternalAppItem(id: "whatsapp",     name: "WhatsApp",      category: "Messaging",     scheme: "whatsapp://",     icon: "message.fill",          colors: [.green, .mint]),
+        ExternalAppItem(id: "telegram",     name: "Telegram",      category: "Messaging",     scheme: "tg://",           icon: "paperplane.fill",       colors: [.cyan, .blue]),
+        ExternalAppItem(id: "messages",     name: "Messages",      category: "Messaging",     scheme: "sms://",          icon: "bubble.left.fill",      colors: [.green, Color(red: 0.15, green: 0.78, blue: 0.35)]),
+        ExternalAppItem(id: "uber",         name: "Uber",          category: "Rides & More",  scheme: "uber://",         icon: "car.side.fill",         colors: [Color(white: 0.2), Color(white: 0.08)]),
+        ExternalAppItem(id: "careem",       name: "Careem",        category: "Rides & More",  scheme: "careem://",       icon: "figure.wave",           colors: [Color(red: 0.24, green: 0.76, blue: 0.36), Color(red: 0.12, green: 0.56, blue: 0.24)]),
+        ExternalAppItem(id: "notes",        name: "Notes",         category: "Rides & More",  scheme: "mobilenotes://",  icon: "note.text",             colors: [.yellow, .orange])
+    ]
+
+    var enabledExternalAppIDs: Set<String> = ["spotify", "gmaps", "whatsapp"]
+
+    private let savedAppsKey = "CarPlayEnabledExternalApps"
+
+    init() {
+        if let saved = UserDefaults.standard.stringArray(forKey: savedAppsKey) {
+            enabledExternalAppIDs = Set(saved)
+        }
+    }
+
+    var enabledExternalApps: [ExternalAppItem] {
+        allExternalApps.filter { enabledExternalAppIDs.contains($0.id) }
+    }
+
+    func toggleExternalApp(_ id: String) {
+        if enabledExternalAppIDs.contains(id) {
+            enabledExternalAppIDs.remove(id)
+        } else {
+            enabledExternalAppIDs.insert(id)
+        }
+        UserDefaults.standard.set(Array(enabledExternalAppIDs), forKey: savedAppsKey)
+    }
 
     var colorScheme: ColorScheme { isDarkMode ? .dark : .light }
 

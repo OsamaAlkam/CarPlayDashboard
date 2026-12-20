@@ -3,39 +3,62 @@ import SwiftUI
 struct AppGridView: View {
     @Environment(CarPlayStore.self) private var store
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 22), count: 4)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 20), count: 4)
 
     var body: some View {
-        VStack {
-            Spacer()
-            LazyVGrid(columns: columns, spacing: 24) {
-                AppTile(title: "Maps", icon: "location.north.fill", colors: [.green, .teal]) {
-                    store.activeRoute = .maps
+        ScrollView {
+            VStack(spacing: 16) {
+                HStack {
+                    Text("Applications")
+                        .font(.headline.bold())
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button {
+                        store.activeRoute = .settings
+                    } label: {
+                        Label("Add / Customize Apps", systemImage: "plus.circle.fill")
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(Color.blue, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
                 }
-                AppTile(title: "Music", icon: "music.note", colors: [.pink, .red]) {
-                    store.activeRoute = .music
+                .padding(.horizontal, 8)
+
+                LazyVGrid(columns: columns, spacing: 22) {
+                    // Built-in CarPlay Apps
+                    AppTile(title: "Maps", icon: "location.north.fill", colors: [.green, .teal]) {
+                        store.activeRoute = .maps
+                    }
+                    AppTile(title: "Music", icon: "music.note", colors: [.pink, .red]) {
+                        store.activeRoute = .music
+                    }
+                    AppTile(title: "Phone", icon: "phone.fill", colors: [.green, Color(red: 0.1, green: 0.7, blue: 0.35)]) {
+                        store.activeRoute = .phone
+                    }
+                    AppTile(title: "Calendar", icon: "calendar", colors: [.red, .orange]) {
+                        store.activeRoute = .calendar
+                    }
+
+                    // User-Selected External iPhone Apps
+                    ForEach(store.enabledExternalApps) { app in
+                        AppTile(title: app.name, icon: app.icon, colors: app.colors) {
+                            store.media.openExternalApp(app.scheme)
+                        }
+                    }
+
+                    // Settings (always accessible)
+                    AppTile(title: "Settings", icon: "gearshape.fill", colors: [.gray, Color(white: 0.35)]) {
+                        store.activeRoute = .settings
+                    }
                 }
-                AppTile(title: "Phone", icon: "phone.fill", colors: [.green, Color(red: 0.1, green: 0.7, blue: 0.35)]) {
-                    store.activeRoute = .phone
-                }
-                AppTile(title: "Calendar", icon: "calendar", colors: [.red, .orange]) {
-                    store.activeRoute = .calendar
-                }
-                AppTile(title: "Spotify", icon: "waveform.circle.fill", colors: [Color(red: 0.11, green: 0.73, blue: 0.33), Color(red: 0.06, green: 0.48, blue: 0.22)]) {
-                    store.media.openExternalApp("spotify://")
-                }
-                AppTile(title: "Google Maps", icon: "map.fill", colors: [.blue, .green]) {
-                    store.media.openExternalApp("comgooglemaps://")
-                }
-                AppTile(title: "WhatsApp", icon: "message.fill", colors: [.green, .mint]) {
-                    store.media.openExternalApp("whatsapp://")
-                }
-                AppTile(title: "Settings", icon: "gearshape.fill", colors: [.gray, Color(white: 0.35)]) {
-                    store.activeRoute = .settings
-                }
+                .padding(.vertical, 6)
             }
-            .frame(maxWidth: 680)
-            Spacer()
+            .frame(maxWidth: 720)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 8)
         }
     }
 }
@@ -50,12 +73,12 @@ private struct AppTile: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 Image(systemName: icon)
-                    .font(.system(size: 32, weight: .semibold))
+                    .font(.system(size: 30, weight: .semibold))
                     .foregroundStyle(.white)
-                    .frame(width: 72, height: 72)
+                    .frame(width: 68, height: 68)
                     .background(
                         LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        in: RoundedRectangle(cornerRadius: 17, style: .continuous)
                     )
                     .shadow(color: .black.opacity(0.28), radius: 8, y: 4)
 

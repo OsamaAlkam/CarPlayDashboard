@@ -12,6 +12,58 @@ struct SettingsAppView: View {
                 Text("CarPlay Settings")
                     .font(.title3.bold())
 
+                // Select Applications to Appear on CarPlay
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("CarPlay Applications")
+                            .font(.subheadline.bold())
+                        Spacer()
+                        Text("\(store.enabledExternalAppIDs.count) selected")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        ForEach(store.allExternalApps) { app in
+                            let isOn = store.enabledExternalAppIDs.contains(app.id)
+                            Button {
+                                store.toggleExternalApp(app.id)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: app.icon)
+                                        .font(.system(size: 16, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .frame(width: 34, height: 34)
+                                        .background(
+                                            LinearGradient(colors: app.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                                            in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        )
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(app.name)
+                                            .font(.subheadline.bold())
+                                            .lineLimit(1)
+                                        Text(app.category)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                                        .font(.title3)
+                                        .foregroundStyle(isOn ? Color.green : Color.secondary)
+                                }
+                                .padding(10)
+                                .background(
+                                    isOn ? Color.blue.opacity(0.18) : Color.primary.opacity(0.06),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(14)
+                .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Appearance").font(.subheadline.bold())
