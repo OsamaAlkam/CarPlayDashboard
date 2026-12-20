@@ -10,6 +10,7 @@ struct CarPlayDashboardApp: App {
             CarPlayRootView()
                 .environment(store)
                 .preferredColorScheme(store.colorScheme)
+                .environment(\.colorScheme, store.colorScheme)
                 .statusBarHidden(true)
                 .persistentSystemOverlays(.hidden)
                 .onAppear {

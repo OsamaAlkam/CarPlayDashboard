@@ -44,10 +44,6 @@ private struct DashboardLiveMapCard: View {
                 }
             }
             .mapStyle(.standard(elevation: .realistic))
-            .mapControls {
-                MapUserLocationButton()
-                MapCompass()
-            }
 
             VStack {
                 // Top Banner: Real Turn-by-Turn or Live GPS Speed
