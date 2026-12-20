@@ -65,6 +65,7 @@ struct ExternalAppItem: Identifiable, Hashable {
     let name: String
     let category: String
     let scheme: String
+    let webURL: String?
     let icon: String
     let colors: [Color]
 
@@ -88,8 +89,17 @@ final class CarPlayStore {
             UserDefaults.standard.set(rightPanelMode.rawValue, forKey: "CarPlayRightPanelMode")
         }
     }
+    var drivingLockEnabled: Bool = true {
+        didSet {
+            UserDefaults.standard.set(drivingLockEnabled, forKey: "CarPlayDrivingLock")
+        }
+    }
     var keepScreenAwake: Bool = true
     var toastMessage: String? = nil
+
+    // In-App Embedded WebView (keeps user inside CarPlay when Driving Lock is ON)
+    var inAppWebURL: URL? = nil
+    var inAppWebTitle: String? = nil
 
     // Real iOS Hardware & Framework Managers
     let locationNav = LocationNavManager()
@@ -101,26 +111,26 @@ final class CarPlayStore {
 
     // Selectable External iPhone Apps
     let allExternalApps: [ExternalAppItem] = [
-        ExternalAppItem(id: "spotify",      name: "Spotify",       category: "Music & Audio", scheme: "spotify://",      icon: "waveform.circle.fill",  colors: [Color(red: 0.11, green: 0.73, blue: 0.33), Color(red: 0.06, green: 0.48, blue: 0.22)]),
-        ExternalAppItem(id: "ytmusic",      name: "YT Music",      category: "Music & Audio", scheme: "youtubemusic://", icon: "play.circle.fill",      colors: [.red, Color(red: 0.75, green: 0.05, blue: 0.12)]),
-        ExternalAppItem(id: "anghami",      name: "Anghami",       category: "Music & Audio", scheme: "anghami://",      icon: "music.quarternote.3",   colors: [.purple, .pink]),
-        ExternalAppItem(id: "soundcloud",   name: "SoundCloud",    category: "Music & Audio", scheme: "soundcloud://",   icon: "cloud.fill",            colors: [.orange, .red]),
-        ExternalAppItem(id: "podcasts",     name: "Podcasts",      category: "Music & Audio", scheme: "podcasts://",     icon: "antenna.radiowaves.left.and.right", colors: [.purple, .indigo]),
-        ExternalAppItem(id: "tunein",       name: "TuneIn Radio",  category: "Music & Audio", scheme: "tunein://",       icon: "radio.fill",            colors: [Color(red: 0.08, green: 0.72, blue: 0.65), Color(red: 0.05, green: 0.45, blue: 0.55)]),
-        ExternalAppItem(id: "audible",      name: "Audible",       category: "Music & Audio", scheme: "audible://",      icon: "book.fill",             colors: [.orange, .yellow]),
-        ExternalAppItem(id: "youtube",      name: "YouTube",       category: "Music & Audio", scheme: "youtube://",      icon: "play.rectangle.fill",   colors: [.red, Color(red: 0.8, green: 0.0, blue: 0.0)]),
-        ExternalAppItem(id: "gmaps",        name: "Google Maps",   category: "Navigation",    scheme: "comgooglemaps://",icon: "map.fill",              colors: [.blue, .green]),
-        ExternalAppItem(id: "waze",         name: "Waze",          category: "Navigation",    scheme: "waze://",         icon: "car.fill",              colors: [.cyan, .blue]),
-        ExternalAppItem(id: "applemaps",    name: "Apple Maps",    category: "Navigation",    scheme: "maps://",         icon: "location.fill",         colors: [.green, .blue]),
-        ExternalAppItem(id: "whatsapp",     name: "WhatsApp",      category: "Messaging",     scheme: "whatsapp://",     icon: "message.fill",          colors: [.green, .mint]),
-        ExternalAppItem(id: "telegram",     name: "Telegram",      category: "Messaging",     scheme: "tg://",           icon: "paperplane.fill",       colors: [.cyan, .blue]),
-        ExternalAppItem(id: "messages",     name: "Messages",      category: "Messaging",     scheme: "sms://",          icon: "bubble.left.fill",      colors: [.green, Color(red: 0.15, green: 0.78, blue: 0.35)]),
-        ExternalAppItem(id: "uber",         name: "Uber",          category: "Rides & More",  scheme: "uber://",         icon: "car.side.fill",         colors: [Color(white: 0.2), Color(white: 0.08)]),
-        ExternalAppItem(id: "careem",       name: "Careem",        category: "Rides & More",  scheme: "careem://",       icon: "figure.wave",           colors: [Color(red: 0.24, green: 0.76, blue: 0.36), Color(red: 0.12, green: 0.56, blue: 0.24)]),
-        ExternalAppItem(id: "notes",        name: "Notes",         category: "Rides & More",  scheme: "mobilenotes://",  icon: "note.text",             colors: [.yellow, .orange])
+        ExternalAppItem(id: "spotify",      name: "Spotify",       category: "Music & Audio", scheme: "spotify://",      webURL: "https://open.spotify.com",  icon: "waveform.circle.fill",  colors: [Color(red: 0.11, green: 0.73, blue: 0.33), Color(red: 0.06, green: 0.48, blue: 0.22)]),
+        ExternalAppItem(id: "ytmusic",      name: "YT Music",      category: "Music & Audio", scheme: "youtubemusic://", webURL: "https://music.youtube.com", icon: "play.circle.fill",      colors: [.red, Color(red: 0.75, green: 0.05, blue: 0.12)]),
+        ExternalAppItem(id: "anghami",      name: "Anghami",       category: "Music & Audio", scheme: "anghami://",      webURL: "https://play.anghami.com",  icon: "music.quarternote.3",   colors: [.purple, .pink]),
+        ExternalAppItem(id: "soundcloud",   name: "SoundCloud",    category: "Music & Audio", scheme: "soundcloud://",   webURL: "https://soundcloud.com",    icon: "cloud.fill",            colors: [.orange, .red]),
+        ExternalAppItem(id: "podcasts",     name: "Podcasts",      category: "Music & Audio", scheme: "podcasts://",     webURL: "https://podcasts.apple.com",icon: "antenna.radiowaves.left.and.right", colors: [.purple, .indigo]),
+        ExternalAppItem(id: "tunein",       name: "TuneIn Radio",  category: "Music & Audio", scheme: "tunein://",       webURL: "https://tunein.com/radio/home/", icon: "radio.fill",       colors: [Color(red: 0.08, green: 0.72, blue: 0.65), Color(red: 0.05, green: 0.45, blue: 0.55)]),
+        ExternalAppItem(id: "audible",      name: "Audible",       category: "Music & Audio", scheme: "audible://",      webURL: "https://www.audible.com",   icon: "book.fill",             colors: [.orange, .yellow]),
+        ExternalAppItem(id: "youtube",      name: "YouTube",       category: "Music & Audio", scheme: "youtube://",      webURL: "https://m.youtube.com",     icon: "play.rectangle.fill",   colors: [.red, Color(red: 0.8, green: 0.0, blue: 0.0)]),
+        ExternalAppItem(id: "gmaps",        name: "Google Maps",   category: "Navigation",    scheme: "comgooglemaps://",webURL: nil,                         icon: "map.fill",              colors: [.blue, .green]),
+        ExternalAppItem(id: "waze",         name: "Waze",          category: "Navigation",    scheme: "waze://",         webURL: "https://www.waze.com/live-map", icon: "car.fill",          colors: [.cyan, .blue]),
+        ExternalAppItem(id: "applemaps",    name: "Apple Maps",    category: "Navigation",    scheme: "maps://",         webURL: nil,                         icon: "location.fill",         colors: [.green, .blue]),
+        ExternalAppItem(id: "whatsapp",     name: "WhatsApp",      category: "Messaging",     scheme: "whatsapp://",     webURL: nil,                         icon: "message.fill",          colors: [.green, .mint]),
+        ExternalAppItem(id: "telegram",     name: "Telegram",      category: "Messaging",     scheme: "tg://",           webURL: nil,                         icon: "paperplane.fill",       colors: [.cyan, .blue]),
+        ExternalAppItem(id: "messages",     name: "Messages",      category: "Messaging",     scheme: "sms://",          webURL: nil,                         icon: "bubble.left.fill",      colors: [.green, Color(red: 0.15, green: 0.78, blue: 0.35)]),
+        ExternalAppItem(id: "uber",         name: "Uber",          category: "Rides & More",  scheme: "uber://",         webURL: nil,                         icon: "car.side.fill",         colors: [Color(white: 0.2), Color(white: 0.08)]),
+        ExternalAppItem(id: "careem",       name: "Careem",        category: "Rides & More",  scheme: "careem://",       webURL: nil,                         icon: "figure.wave",           colors: [Color(red: 0.24, green: 0.76, blue: 0.36), Color(red: 0.12, green: 0.56, blue: 0.24)]),
+        ExternalAppItem(id: "notes",        name: "Notes",         category: "Rides & More",  scheme: "mobilenotes://",  webURL: nil,                         icon: "note.text",             colors: [.yellow, .orange])
     ]
 
-    var enabledExternalAppIDs: Set<String> = ["spotify", "gmaps", "whatsapp"]
+    var enabledExternalAppIDs: Set<String> = ["spotify", "tunein", "gmaps", "whatsapp"]
 
     private let savedAppsKey = "CarPlayEnabledExternalApps"
 
@@ -135,6 +145,34 @@ final class CarPlayStore {
         if let savedRight = UserDefaults.standard.string(forKey: "CarPlayRightPanelMode"),
            let mode = RightPanelMode(rawValue: savedRight) {
             rightPanelMode = mode
+        }
+        if UserDefaults.standard.object(forKey: "CarPlayDrivingLock") != nil {
+            drivingLockEnabled = UserDefaults.standard.bool(forKey: "CarPlayDrivingLock")
+        }
+    }
+
+    func launchApp(_ app: ExternalAppItem) {
+        if app.id == "gmaps" {
+            inAppWebURL = nil
+            mapProvider = .google
+            activeRoute = .dashboard
+            return
+        }
+        if app.id == "applemaps" {
+            inAppWebURL = nil
+            mapProvider = .apple
+            activeRoute = .dashboard
+            return
+        }
+        if drivingLockEnabled {
+            if let webStr = app.webURL, let url = URL(string: webStr) {
+                inAppWebTitle = app.name
+                inAppWebURL = url
+            } else {
+                showToast("Driving Lock is ON — unlock in Dock to open \(app.name)")
+            }
+        } else {
+            media.openExternalApp(app.scheme)
         }
     }
 

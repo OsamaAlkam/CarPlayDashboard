@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 
 struct CarPlayRootView: View {
     @Environment(CarPlayStore.self) private var store
@@ -21,8 +22,15 @@ struct CarPlayRootView: View {
                 }
 
                 ZStack {
-                    activeContent
+                    if let webURL = store.inAppWebURL {
+                        InAppCarPlayWebContainer(title: store.inAppWebTitle ?? "App", url: webURL) {
+                            store.inAppWebURL = nil
+                        }
                         .padding(12)
+                    } else {
+                        activeContent
+                            .padding(12)
+                    }
 
                     if let toast = store.toastMessage {
                         VStack {
@@ -47,6 +55,7 @@ struct CarPlayRootView: View {
                 }
             }
         }
+        .defersSystemGestures(on: store.drivingLockEnabled ? .all : [])
         .animation(.spring(response: 0.28, dampingFraction: 0.86), value: store.activeRoute)
         .animation(.easeInOut(duration: 0.2), value: store.toastMessage)
         .onReceive(timer) { now in
@@ -128,16 +137,31 @@ struct CarPlayDockView: View {
 
             Spacer()
 
-            // Dashboard / App Grid Toggle
-            Button {
-                store.activeRoute = (store.activeRoute == .dashboard) ? .appGrid : .dashboard
-            } label: {
-                Image(systemName: store.activeRoute == .dashboard ? "square.grid.3x3.fill" : "rectangle.split.2x1.fill")
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(width: 50, height: 50)
-                    .background(.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            // Driving Lock Toggle + Dashboard / App Grid Toggle
+            VStack(spacing: 8) {
+                Button {
+                    store.drivingLockEnabled.toggle()
+                    store.showToast(store.drivingLockEnabled ? "Driving Lock ON (Stay in CarPlay)" : "Driving Lock OFF")
+                } label: {
+                    Image(systemName: store.drivingLockEnabled ? "lock.fill" : "lock.open.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(store.drivingLockEnabled ? .green : .secondary)
+                        .frame(width: 44, height: 34)
+                        .background(.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    store.inAppWebURL = nil
+                    store.activeRoute = (store.activeRoute == .dashboard) ? .appGrid : .dashboard
+                } label: {
+                    Image(systemName: store.activeRoute == .dashboard ? "square.grid.3x3.fill" : "rectangle.split.2x1.fill")
+                        .font(.system(size: 22, weight: .semibold))
+                        .frame(width: 50, height: 46)
+                        .background(.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .padding(.bottom, 6)
         }
         .frame(width: 82)
@@ -159,6 +183,7 @@ private struct DockAppButton: View {
 
     var body: some View {
         Button {
+            store.inAppWebURL = nil
             store.activeRoute = route
         } label: {
             Image(systemName: icon)
@@ -172,5 +197,55 @@ private struct DockAppButton: View {
                 .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
         }
         .buttonStyle(.plain)
+    }
+}
+
+private struct InAppCarPlayWebContainer: View {
+    let title: String
+    let url: URL
+    let onClose: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(title)
+                    .font(.subheadline.bold())
+                Spacer()
+                Button("Close") {
+                    onClose()
+                }
+                .font(.caption.bold())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(Color.red, in: Capsule())
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .background(.ultraThinMaterial)
+
+            CarPlayEmbeddedWebView(url: url)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.primary.opacity(0.14), lineWidth: 1))
+    }
+}
+
+private struct CarPlayEmbeddedWebView: UIViewRepresentable {
+    let url: URL
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.load(URLRequest(url: url))
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        if webView.url != url {
+            webView.load(URLRequest(url: url))
+        }
     }
 }

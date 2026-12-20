@@ -168,11 +168,7 @@ private struct CompactAppsWidgetCard: View {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                     ForEach(store.enabledExternalApps) { app in
                         Button {
-                            if app.id == "gmaps" {
-                                store.mapProvider = .google
-                            } else {
-                                store.media.openExternalApp(app.scheme)
-                            }
+                            store.launchApp(app)
                         } label: {
                             VStack(spacing: 5) {
                                 Image(systemName: app.icon)

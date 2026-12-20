@@ -45,12 +45,7 @@ struct AppGridView: View {
                     // User-Selected External iPhone Apps
                     ForEach(store.enabledExternalApps) { app in
                         AppTile(title: app.name, icon: app.icon, colors: app.colors) {
-                            if app.id == "gmaps" {
-                                store.mapProvider = .google
-                                store.activeRoute = .dashboard
-                            } else {
-                                store.media.openExternalApp(app.scheme)
-                            }
+                            store.launchApp(app)
                         }
                     }
 
