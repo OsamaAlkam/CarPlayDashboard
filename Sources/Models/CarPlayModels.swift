@@ -122,12 +122,12 @@ final class CarPlayStore {
         ExternalAppItem(id: "gmaps",        name: "Google Maps",   category: "Navigation",    scheme: "comgooglemaps://",webURL: nil,                         icon: "map.fill",              colors: [.blue, .green]),
         ExternalAppItem(id: "waze",         name: "Waze",          category: "Navigation",    scheme: "waze://",         webURL: "https://www.waze.com/live-map", icon: "car.fill",          colors: [.cyan, .blue]),
         ExternalAppItem(id: "applemaps",    name: "Apple Maps",    category: "Navigation",    scheme: "maps://",         webURL: nil,                         icon: "location.fill",         colors: [.green, .blue]),
-        ExternalAppItem(id: "whatsapp",     name: "WhatsApp",      category: "Messaging",     scheme: "whatsapp://",     webURL: nil,                         icon: "message.fill",          colors: [.green, .mint]),
-        ExternalAppItem(id: "telegram",     name: "Telegram",      category: "Messaging",     scheme: "tg://",           webURL: nil,                         icon: "paperplane.fill",       colors: [.cyan, .blue]),
-        ExternalAppItem(id: "messages",     name: "Messages",      category: "Messaging",     scheme: "sms://",          webURL: nil,                         icon: "bubble.left.fill",      colors: [.green, Color(red: 0.15, green: 0.78, blue: 0.35)]),
-        ExternalAppItem(id: "uber",         name: "Uber",          category: "Rides & More",  scheme: "uber://",         webURL: nil,                         icon: "car.side.fill",         colors: [Color(white: 0.2), Color(white: 0.08)]),
-        ExternalAppItem(id: "careem",       name: "Careem",        category: "Rides & More",  scheme: "careem://",       webURL: nil,                         icon: "figure.wave",           colors: [Color(red: 0.24, green: 0.76, blue: 0.36), Color(red: 0.12, green: 0.56, blue: 0.24)]),
-        ExternalAppItem(id: "notes",        name: "Notes",         category: "Rides & More",  scheme: "mobilenotes://",  webURL: nil,                         icon: "note.text",             colors: [.yellow, .orange])
+        ExternalAppItem(id: "whatsapp",     name: "WhatsApp",      category: "Messaging",     scheme: "whatsapp://",     webURL: "https://web.whatsapp.com",   icon: "message.fill",          colors: [.green, .mint]),
+        ExternalAppItem(id: "telegram",     name: "Telegram",      category: "Messaging",     scheme: "tg://",           webURL: "https://web.telegram.org",   icon: "paperplane.fill",       colors: [.cyan, .blue]),
+        ExternalAppItem(id: "messages",     name: "Messages",      category: "Messaging",     scheme: "sms://",          webURL: "https://www.icloud.com",     icon: "bubble.left.fill",      colors: [.green, Color(red: 0.15, green: 0.78, blue: 0.35)]),
+        ExternalAppItem(id: "uber",         name: "Uber",          category: "Rides & More",  scheme: "uber://",         webURL: "https://m.uber.com",         icon: "car.side.fill",         colors: [Color(white: 0.2), Color(white: 0.08)]),
+        ExternalAppItem(id: "careem",       name: "Careem",        category: "Rides & More",  scheme: "careem://",       webURL: "https://app.careem.com",     icon: "figure.wave",           colors: [Color(red: 0.24, green: 0.76, blue: 0.36), Color(red: 0.12, green: 0.56, blue: 0.24)]),
+        ExternalAppItem(id: "notes",        name: "Notes",         category: "Rides & More",  scheme: "mobilenotes://",  webURL: "https://www.icloud.com/notes", icon: "note.text",           colors: [.yellow, .orange])
     ]
 
     var enabledExternalAppIDs: Set<String> = ["spotify", "tunein", "gmaps", "whatsapp"]
