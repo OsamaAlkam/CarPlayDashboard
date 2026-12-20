@@ -24,6 +24,7 @@ final class ContactsAndCalendarManager {
 
     var contacts: [RealContact] = []
     var contactsAuthorized: Bool = false
+    var isLoadingContacts: Bool = false
     var contactsError: String?
 
     var events: [RealCalendarEvent] = []
@@ -31,27 +32,35 @@ final class ContactsAndCalendarManager {
 
     func loadContacts() {
         let status = CNContactStore.authorizationStatus(for: .contacts)
-        if status == .authorized {
+        switch status {
+        case .authorized, .limited:
             contactsAuthorized = true
+            contactsError = nil
             fetchContactsAsync()
-        } else if status == .notDetermined {
+        case .notDetermined:
+            isLoadingContacts = true
             contactStore.requestAccess(for: .contacts) { [weak self] granted, _ in
                 DispatchQueue.main.async {
                     self?.contactsAuthorized = granted
                     if granted {
+                        self?.contactsError = nil
                         self?.fetchContactsAsync()
                     } else {
-                        self?.contactsError = "Allow Contacts access in Settings to call your contacts."
+                        self?.isLoadingContacts = false
+                        self?.contactsError = "Contacts access was denied. Tap Open Settings below to enable it."
                     }
                 }
             }
-        } else {
+        default:
             contactsAuthorized = false
-            contactsError = "Contacts access is disabled. Enable it in iPhone Settings."
+            isLoadingContacts = false
+            contactsError = "Contacts access is disabled. Tap Open Settings below to enable it."
         }
     }
 
     private func fetchContactsAsync() {
+        guard !isLoadingContacts || contacts.isEmpty else { return }
+        isLoadingContacts = true
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
             let keys: [CNKeyDescriptor] = [
@@ -73,11 +82,13 @@ final class ContactsAndCalendarManager {
                 }
                 DispatchQueue.main.async {
                     self.contacts = loaded
+                    self.isLoadingContacts = false
                     self.contactsError = nil
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.contactsError = "Could not load contacts."
+                    self.isLoadingContacts = false
+                    self.contactsError = "Could not load contacts: \(error.localizedDescription)"
                 }
             }
         }

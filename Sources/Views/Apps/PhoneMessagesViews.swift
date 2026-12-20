@@ -26,16 +26,55 @@ struct PhoneAppView: View {
                         .frame(maxWidth: 160)
                 }
 
-                if let err = store.pim.contactsError {
-                    Text(err)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 8)
+                if store.pim.isLoadingContacts {
+                    ProgressView("Loading Contacts...")
+                        .padding(.top, 12)
+                    Spacer()
+                } else if let err = store.pim.contactsError {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(err)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        HStack(spacing: 10) {
+                            Button("Open Settings") {
+                                if let url = URL(string: UIApplication.openSettingsURLString) {
+                                    UIApplication.shared.open(url)
+                                }
+                            }
+                            .font(.caption.bold())
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Color.blue, in: Capsule())
+
+                            Button("Retry") {
+                                store.pim.loadContacts()
+                            }
+                            .font(.caption.bold())
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(.primary.opacity(0.12), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 8)
+                    Spacer()
                 } else if filteredContacts.isEmpty {
-                    Text("No contacts loaded yet.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 8)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("No contacts found.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Button("Reload Contacts") {
+                            store.pim.loadContacts()
+                        }
+                        .font(.caption.bold())
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.primary.opacity(0.12), in: Capsule())
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.top, 8)
+                    Spacer()
                 } else {
                     ScrollView {
                         VStack(spacing: 8) {
