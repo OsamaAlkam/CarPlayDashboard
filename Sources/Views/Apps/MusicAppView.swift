@@ -83,7 +83,12 @@ struct MusicAppView: View {
                     .foregroundStyle(.secondary)
 
                 Button {
-                    media.openExternalApp("music://")
+                    if store.drivingLockEnabled, let url = URL(string: "https://music.apple.com") {
+                        store.inAppWebTitle = "Apple Music"
+                        store.inAppWebURL = url
+                    } else {
+                        media.openExternalApp("music://")
+                    }
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "music.note")
@@ -104,7 +109,9 @@ struct MusicAppView: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    media.openExternalApp("spotify://")
+                    if let spotify = store.allExternalApps.first(where: { $0.id == "spotify" }) {
+                        store.launchApp(spotify)
+                    }
                 } label: {
                     HStack(spacing: 12) {
                         Image(systemName: "waveform.circle.fill")

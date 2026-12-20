@@ -247,10 +247,13 @@ private struct GoogleMapsWebView: UIViewRepresentable {
     let latitude: Double
     let longitude: Double
 
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         let webView = WKWebView(frame: .zero, configuration: config)
+        webView.navigationDelegate = context.coordinator
         webView.scrollView.bounces = false
         webView.isOpaque = false
         webView.backgroundColor = .clear
@@ -268,6 +271,17 @@ private struct GoogleMapsWebView: UIViewRepresentable {
         let urlString = String(format: "https://www.google.com/maps/@%.6f,%.6f,15z", latitude, longitude)
         if let url = URL(string: urlString) {
             webView.load(URLRequest(url: url))
+        }
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+            guard let scheme = navigationAction.request.url?.scheme?.lowercased(),
+                  scheme == "http" || scheme == "https" else {
+                decisionHandler(.cancel)
+                return
+            }
+            decisionHandler(.allow)
         }
     }
 }
