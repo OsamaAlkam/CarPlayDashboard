@@ -8,7 +8,6 @@ struct CarPlayRootView: View {
 
     var body: some View {
         ZStack {
-            // Wallpaper Background
             LinearGradient(
                 colors: store.wallpaper.gradientColors,
                 startPoint: .topLeading,
@@ -16,7 +15,6 @@ struct CarPlayRootView: View {
             )
             .ignoresSafeArea()
 
-            // Main Dock + Content Shell
             HStack(spacing: 0) {
                 if store.driverSide == .left {
                     CarPlayDockView(currentTime: currentTime)
@@ -24,12 +22,7 @@ struct CarPlayRootView: View {
 
                 ZStack {
                     activeContent
-                        .padding(14)
-
-                    if store.showSiriOverlay {
-                        SiriOverlayView()
-                            .transition(.opacity.combined(with: .scale(scale: 0.98)))
-                    }
+                        .padding(12)
 
                     if let toast = store.toastMessage {
                         VStack {
@@ -54,12 +47,11 @@ struct CarPlayRootView: View {
                 }
             }
         }
-        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: store.activeRoute)
-        .animation(.easeInOut(duration: 0.2), value: store.showSiriOverlay)
+        .animation(.spring(response: 0.28, dampingFraction: 0.86), value: store.activeRoute)
         .animation(.easeInOut(duration: 0.2), value: store.toastMessage)
         .onReceive(timer) { now in
             currentTime = now
-            store.tickPlayback()
+            store.refreshHardwareAndMedia()
         }
     }
 
@@ -71,7 +63,6 @@ struct CarPlayRootView: View {
         case .maps:      MapsAppView()
         case .music:     MusicAppView()
         case .phone:     PhoneAppView()
-        case .messages:  MessagesAppView()
         case .calendar:  CalendarAppView()
         case .settings:  SettingsAppView()
         }
@@ -88,25 +79,41 @@ struct CarPlayDockView: View {
         return formatter.string(from: currentTime)
     }
 
+    private var batterySymbol: String {
+        if store.isCharging { return "battery.100percent.bolt" }
+        let lvl = store.batteryLevel
+        if lvl < 0 { return "battery.100percent" }
+        if lvl > 0.75 { return "battery.100percent" }
+        if lvl > 0.50 { return "battery.75percent" }
+        if lvl > 0.25 { return "battery.50percent" }
+        return "battery.25percent"
+    }
+
+    private var batteryColor: Color {
+        if store.isCharging { return .green }
+        if store.batteryLevel >= 0 && store.batteryLevel <= 0.2 { return .red }
+        return .green
+    }
+
     var body: some View {
-        VStack(spacing: 14) {
-            // Clock + Status
+        VStack(spacing: 12) {
+            // Live Clock + Real Battery
             VStack(spacing: 4) {
                 Text(timeString)
                     .font(.system(size: 16, weight: .semibold, design: .rounded))
                     .monospacedDigit()
 
                 HStack(spacing: 3) {
-                    Image(systemName: "cellularbars")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("5G")
-                        .font(.system(size: 10, weight: .bold))
+                    Image(systemName: batterySymbol)
+                        .font(.system(size: 13))
+                        .foregroundStyle(batteryColor)
+                    if store.batteryLevel >= 0 {
+                        Text("\(Int(store.batteryLevel * 100))%")
+                            .font(.system(size: 10, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
                 }
-                .foregroundStyle(.secondary)
-
-                Image(systemName: "battery.75percent")
-                    .font(.system(size: 14))
-                    .foregroundStyle(.green)
             }
             .padding(.top, 6)
 

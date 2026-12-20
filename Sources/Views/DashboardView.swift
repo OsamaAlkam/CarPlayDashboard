@@ -8,15 +8,15 @@ struct DashboardView: View {
         GeometryReader { geo in
             let isCompact = geo.size.width < 680
 
-            HStack(spacing: 14) {
-                // Left: Live MapKit Card
-                DashboardMapCard()
+            HStack(spacing: 12) {
+                // Left: Real Live GPS + MapKit Route Card
+                DashboardLiveMapCard()
                     .frame(width: isCompact ? geo.size.width * 0.54 : geo.size.width * 0.58)
 
-                // Right: Stacked Quick Destinations + Now Playing
-                VStack(spacing: 14) {
-                    QuickDestinationsCard()
-                    NowPlayingWidgetCard()
+                // Right: Quick Nearby Search + Real Now Playing
+                VStack(spacing: 12) {
+                    QuickNearbySearchCard()
+                    RealNowPlayingCard()
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -24,76 +24,114 @@ struct DashboardView: View {
     }
 }
 
-private struct DashboardMapCard: View {
+private struct DashboardLiveMapCard: View {
     @Environment(CarPlayStore.self) private var store
-    @State private var cameraPosition: MapCameraPosition = .automatic
+    @State private var cameraPosition: MapCameraPosition = .userLocation(followsHeading: true, fallback: .automatic)
 
     var body: some View {
+        let nav = store.locationNav
+
         ZStack {
             Map(position: $cameraPosition) {
-                Marker(store.selectedDestination.name, coordinate: store.selectedDestination.coordinate)
-                    .tint(store.selectedDestination.tint)
+                UserAnnotation()
+                if let route = nav.activeRoute {
+                    MapPolyline(route.polyline)
+                        .stroke(.blue, lineWidth: 7)
+                }
+                if let dest = nav.destinationItem {
+                    Marker(dest.name ?? "Destination", coordinate: dest.placemark.coordinate)
+                        .tint(.red)
+                }
             }
             .mapStyle(.standard(elevation: .realistic))
-            .onChange(of: store.selectedDestinationID, initial: true) { _, _ in
-                let region = MKCoordinateRegion(
-                    center: store.selectedDestination.coordinate,
-                    span: MKCoordinateSpan(latitudeDelta: 0.035, longitudeDelta: 0.035)
-                )
-                cameraPosition = .region(region)
+            .mapControls {
+                MapUserLocationButton()
+                MapCompass()
             }
 
             VStack {
-                // Turn-by-Turn Banner
+                // Top Banner: Real Turn-by-Turn or Live GPS Speed
                 HStack(spacing: 10) {
-                    Image(systemName: "arrow.turn.up.right")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .background(Color.green, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("350 m")
-                            .font(.headline.bold())
+                    if nav.activeRoute != nil {
+                        Image(systemName: "arrow.turn.up.right")
+                            .font(.system(size: 20, weight: .bold))
                             .foregroundStyle(.white)
-                        Text(store.selectedDestination.street)
-                            .font(.caption)
-                            .foregroundStyle(.white.opacity(0.82))
-                            .lineLimit(1)
+                            .frame(width: 40, height: 40)
+                            .background(Color.green, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(nav.formattedNextStepDistance)
+                                .font(.headline.bold())
+                                .foregroundStyle(.white)
+                            Text(nav.currentStepInstruction)
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.85))
+                                .lineLimit(1)
+                        }
+                    } else {
+                        Image(systemName: "location.fill")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: 38, height: 38)
+                            .background(Color.blue, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Live GPS Ready")
+                                .font(.subheadline.bold())
+                                .foregroundStyle(.white)
+                            Text("Tap Maps to search any destination")
+                                .font(.caption2)
+                                .foregroundStyle(.white.opacity(0.8))
+                        }
                     }
                     Spacer()
-                    Button("Expand") {
+                    Button("Maps") {
                         store.activeRoute = .maps
                     }
                     .font(.caption.bold())
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(.white.opacity(0.16), in: Capsule())
+                    .background(.white.opacity(0.18), in: Capsule())
                 }
                 .padding(10)
-                .background(.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                .padding(12)
+                .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .padding(10)
 
                 Spacer()
 
-                // ETA Footer
+                // Bottom Bar: Live GPS Speed + Real ETA
                 HStack {
-                    HStack(spacing: 8) {
-                        Text("\(store.selectedDestination.etaMinutes) min")
-                            .font(.headline.bold())
-                            .foregroundStyle(.green)
-                        Text(String(format: "%.1f km", store.selectedDestination.distanceKm))
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.8))
+                    if nav.activeRoute != nil {
+                        HStack(spacing: 8) {
+                            Text(nav.formattedETA)
+                                .font(.headline.bold())
+                                .foregroundStyle(.green)
+                            Text("\(nav.formattedTotalDistance) • \(nav.arrivalTimeString)")
+                                .font(.caption)
+                                .foregroundStyle(.white.opacity(0.85))
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(.black.opacity(0.78), in: Capsule())
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.black.opacity(0.75), in: Capsule())
 
                     Spacer()
+
+                    // Real GPS Speedometer
+                    HStack(spacing: 4) {
+                        Text("\(nav.speedKmh)")
+                            .font(.headline.bold().monospacedDigit())
+                            .foregroundStyle(.white)
+                        Text("km/h")
+                            .font(.caption2.bold())
+                            .foregroundStyle(.white.opacity(0.75))
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(.black.opacity(0.78), in: Capsule())
                 }
-                .padding(12)
+                .padding(10)
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -101,36 +139,44 @@ private struct DashboardMapCard: View {
     }
 }
 
-private struct QuickDestinationsCard: View {
+private struct QuickNearbySearchCard: View {
     @Environment(CarPlayStore.self) private var store
 
+    private let quickQueries: [(label: String, query: String, icon: String, tint: Color)] = [
+        ("Fuel", "Gas Station", "fuelpump.fill", .red),
+        ("Coffee", "Coffee", "cup.and.saucer.fill", .orange),
+        ("Parking", "Parking", "parkingsign.circle.fill", .blue)
+    ]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label("Quick Destinations", systemImage: "mappin.and.ellipse")
+                Label("Find Nearby", systemImage: "magnifyingglass")
                     .font(.caption.bold())
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("To: \(store.selectedDestination.name)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Button("Search") {
+                    store.activeRoute = .maps
+                }
+                .font(.caption.bold())
+                .foregroundStyle(.blue)
             }
 
             HStack(spacing: 8) {
-                ForEach(store.destinations.prefix(3)) { dest in
+                ForEach(quickQueries, id: \.label) { item in
                     Button {
-                        store.selectDestination(dest.id)
+                        store.activeRoute = .maps
+                        store.locationNav.searchQuery = item.query
+                        Task {
+                            await store.locationNav.searchPlaces(query: item.query)
+                        }
                     } label: {
                         VStack(spacing: 4) {
-                            Image(systemName: dest.icon)
+                            Image(systemName: item.icon)
                                 .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(dest.tint)
-                            Text(dest.name)
+                                .foregroundStyle(item.tint)
+                            Text(item.label)
                                 .font(.caption.bold())
-                                .lineLimit(1)
-                            Text("\(dest.etaMinutes) min")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 10)
@@ -140,38 +186,46 @@ private struct QuickDestinationsCard: View {
                 }
             }
         }
-        .padding(14)
+        .padding(12)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.primary.opacity(0.12), lineWidth: 1))
     }
 }
 
-private struct NowPlayingWidgetCard: View {
+private struct RealNowPlayingCard: View {
     @Environment(CarPlayStore.self) private var store
 
     var body: some View {
-        let track = store.currentTrack
-        let progress = min(1.0, store.currentTime / max(1, track.duration))
+        let media = store.media
+        let progress = media.duration > 0 ? min(1.0, media.currentTime / media.duration) : 0
 
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             HStack(spacing: 12) {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(LinearGradient(colors: track.colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .frame(width: 58, height: 58)
-                    .overlay {
-                        Image(systemName: "music.note")
-                            .font(.title2.bold())
-                            .foregroundStyle(.white)
-                    }
+                if let art = media.artwork {
+                    Image(uiImage: art)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 56, height: 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                } else {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(LinearGradient(colors: [.pink, .orange], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .frame(width: 56, height: 56)
+                        .overlay {
+                            Image(systemName: "music.note")
+                                .font(.title2.bold())
+                                .foregroundStyle(.white)
+                        }
+                }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("NOW PLAYING")
                         .font(.caption2.bold())
                         .foregroundStyle(.pink)
-                    Text(track.title)
+                    Text(media.title)
                         .font(.headline.bold())
                         .lineLimit(1)
-                    Text("\(track.artist) • \(track.album)")
+                    Text(media.artist)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
@@ -179,39 +233,41 @@ private struct NowPlayingWidgetCard: View {
                 Spacer()
             }
 
-            VStack(spacing: 4) {
-                GeometryReader { bar in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.primary.opacity(0.14))
-                        Capsule().fill(Color.pink).frame(width: bar.size.width * progress)
+            if media.duration > 0 {
+                VStack(spacing: 3) {
+                    GeometryReader { bar in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(.primary.opacity(0.14))
+                            Capsule().fill(Color.pink).frame(width: bar.size.width * progress)
+                        }
                     }
-                }
-                .frame(height: 5)
+                    .frame(height: 5)
 
-                HStack {
-                    Text(CarPlayStore.formatTime(store.currentTime))
-                    Spacer()
-                    Text(CarPlayStore.formatTime(track.duration))
+                    HStack {
+                        Text(CarPlayStore.formatTime(media.currentTime))
+                        Spacer()
+                        Text(CarPlayStore.formatTime(media.duration))
+                    }
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
                 }
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
             }
 
             HStack(spacing: 28) {
-                Button { store.previousTrack() } label: {
+                Button { media.previousTrack() } label: {
                     Image(systemName: "backward.fill").font(.title3)
                 }
-                Button { store.isPlaying.toggle() } label: {
-                    Image(systemName: store.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                Button { media.togglePlayPause() } label: {
+                    Image(systemName: media.isPlaying ? "pause.circle.fill" : "play.circle.fill")
                         .font(.system(size: 40))
                 }
-                Button { store.nextTrack() } label: {
+                Button { media.nextTrack() } label: {
                     Image(systemName: "forward.fill").font(.title3)
                 }
             }
             .buttonStyle(.plain)
         }
-        .padding(14)
+        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.primary.opacity(0.12), lineWidth: 1))
