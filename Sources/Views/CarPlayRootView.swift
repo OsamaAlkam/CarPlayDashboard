@@ -1,0 +1,169 @@
+import SwiftUI
+
+struct CarPlayRootView: View {
+    @Environment(CarPlayStore.self) private var store
+    @State private var currentTime = Date()
+
+    private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            // Wallpaper Background
+            LinearGradient(
+                colors: store.wallpaper.gradientColors,
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
+
+            // Main Dock + Content Shell
+            HStack(spacing: 0) {
+                if store.driverSide == .left {
+                    CarPlayDockView(currentTime: currentTime)
+                }
+
+                ZStack {
+                    activeContent
+                        .padding(14)
+
+                    if store.showSiriOverlay {
+                        SiriOverlayView()
+                            .transition(.opacity.combined(with: .scale(scale: 0.98)))
+                    }
+
+                    if let toast = store.toastMessage {
+                        VStack {
+                            Text(toast)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 9)
+                                .background(.ultraThinMaterial, in: Capsule())
+                                .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 1))
+                                .shadow(radius: 10)
+                            Spacer()
+                        }
+                        .padding(.top, 12)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                if store.driverSide == .right {
+                    CarPlayDockView(currentTime: currentTime)
+                }
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: store.activeRoute)
+        .animation(.easeInOut(duration: 0.2), value: store.showSiriOverlay)
+        .animation(.easeInOut(duration: 0.2), value: store.toastMessage)
+        .onReceive(timer) { now in
+            currentTime = now
+            store.tickPlayback()
+        }
+    }
+
+    @ViewBuilder
+    private var activeContent: some View {
+        switch store.activeRoute {
+        case .dashboard: DashboardView()
+        case .appGrid:   AppGridView()
+        case .maps:      MapsAppView()
+        case .music:     MusicAppView()
+        case .phone:     PhoneAppView()
+        case .messages:  MessagesAppView()
+        case .calendar:  CalendarAppView()
+        case .settings:  SettingsAppView()
+        }
+    }
+}
+
+struct CarPlayDockView: View {
+    @Environment(CarPlayStore.self) private var store
+    let currentTime: Date
+
+    private var timeString: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "h:mm"
+        return formatter.string(from: currentTime)
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            // Clock + Status
+            VStack(spacing: 4) {
+                Text(timeString)
+                    .font(.system(size: 16, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+
+                HStack(spacing: 3) {
+                    Image(systemName: "cellularbars")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("5G")
+                        .font(.system(size: 10, weight: .bold))
+                }
+                .foregroundStyle(.secondary)
+
+                Image(systemName: "battery.75percent")
+                    .font(.system(size: 14))
+                    .foregroundStyle(.green)
+            }
+            .padding(.top, 6)
+
+            Spacer()
+
+            // Pinned Recent Apps
+            VStack(spacing: 14) {
+                DockAppButton(icon: "location.north.fill", colors: [.green, .teal], route: .maps)
+                DockAppButton(icon: "music.note", colors: [.pink, .red], route: .music)
+                DockAppButton(icon: "phone.fill", colors: [.green, Color(red: 0.1, green: 0.72, blue: 0.35)], route: .phone)
+            }
+
+            Spacer()
+
+            // Dashboard / App Grid Toggle
+            Button {
+                store.activeRoute = (store.activeRoute == .dashboard) ? .appGrid : .dashboard
+            } label: {
+                Image(systemName: store.activeRoute == .dashboard ? "square.grid.3x3.fill" : "rectangle.split.2x1.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .frame(width: 50, height: 50)
+                    .background(.primary.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .padding(.bottom, 6)
+        }
+        .frame(width: 82)
+        .frame(maxHeight: .infinity)
+        .background(.ultraThinMaterial)
+        .overlay(alignment: store.driverSide == .left ? .trailing : .leading) {
+            Rectangle()
+                .fill(.primary.opacity(0.12))
+                .frame(width: 1)
+        }
+    }
+}
+
+private struct DockAppButton: View {
+    @Environment(CarPlayStore.self) private var store
+    let icon: String
+    let colors: [Color]
+    let route: CarPlayRoute
+
+    var body: some View {
+        Button {
+            store.activeRoute = route
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 50, height: 50)
+                .background(
+                    LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+                )
+                .shadow(color: .black.opacity(0.25), radius: 6, y: 3)
+        }
+        .buttonStyle(.plain)
+    }
+}
