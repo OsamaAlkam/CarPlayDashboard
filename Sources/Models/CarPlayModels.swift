@@ -71,6 +71,7 @@ final class CarPlayStore {
         ExternalAppItem(id: "anghami",      name: "Anghami",       category: "Music & Audio", scheme: "anghami://",      icon: "music.quarternote.3",   colors: [.purple, .pink]),
         ExternalAppItem(id: "soundcloud",   name: "SoundCloud",    category: "Music & Audio", scheme: "soundcloud://",   icon: "cloud.fill",            colors: [.orange, .red]),
         ExternalAppItem(id: "podcasts",     name: "Podcasts",      category: "Music & Audio", scheme: "podcasts://",     icon: "antenna.radiowaves.left.and.right", colors: [.purple, .indigo]),
+        ExternalAppItem(id: "tunein",       name: "TuneIn Radio",  category: "Music & Audio", scheme: "tunein://",       icon: "radio.fill",            colors: [Color(red: 0.08, green: 0.72, blue: 0.65), Color(red: 0.05, green: 0.45, blue: 0.55)]),
         ExternalAppItem(id: "audible",      name: "Audible",       category: "Music & Audio", scheme: "audible://",      icon: "book.fill",             colors: [.orange, .yellow]),
         ExternalAppItem(id: "youtube",      name: "YouTube",       category: "Music & Audio", scheme: "youtube://",      icon: "play.rectangle.fill",   colors: [.red, Color(red: 0.8, green: 0.0, blue: 0.0)]),
         ExternalAppItem(id: "gmaps",        name: "Google Maps",   category: "Navigation",    scheme: "comgooglemaps://",icon: "map.fill",              colors: [.blue, .green]),
