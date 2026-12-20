@@ -18,6 +18,12 @@ enum DriverSide: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum MapProvider: String, CaseIterable, Identifiable {
+    case apple = "Apple Maps"
+    case google = "Google Maps"
+    var id: String { rawValue }
+}
+
 enum WallpaperStyle: String, CaseIterable, Identifiable {
     case midnight = "Midnight"
     case sunset = "Sunset"
@@ -53,6 +59,11 @@ final class CarPlayStore {
     var isDarkMode: Bool = true
     var wallpaper: WallpaperStyle = .midnight
     var driverSide: DriverSide = .left
+    var mapProvider: MapProvider = .apple {
+        didSet {
+            UserDefaults.standard.set(mapProvider.rawValue, forKey: "CarPlayMapProvider")
+        }
+    }
     var keepScreenAwake: Bool = true
     var toastMessage: String? = nil
 
@@ -92,6 +103,10 @@ final class CarPlayStore {
     init() {
         if let saved = UserDefaults.standard.stringArray(forKey: savedAppsKey) {
             enabledExternalAppIDs = Set(saved)
+        }
+        if let savedProvider = UserDefaults.standard.string(forKey: "CarPlayMapProvider"),
+           let provider = MapProvider(rawValue: savedProvider) {
+            mapProvider = provider
         }
     }
 

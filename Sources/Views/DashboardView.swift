@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import WebKit
 
 struct DashboardView: View {
     @Environment(CarPlayStore.self) private var store
@@ -9,7 +10,7 @@ struct DashboardView: View {
             let isCompact = geo.size.width < 680
 
             HStack(spacing: 12) {
-                // Left: Real Live GPS + MapKit Route Card
+                // Left: Real Live GPS + Apple Maps OR Google Maps Half-Screen Card
                 DashboardLiveMapCard()
                     .frame(width: isCompact ? geo.size.width * 0.54 : geo.size.width * 0.58)
 
@@ -24,6 +25,35 @@ struct DashboardView: View {
     }
 }
 
+private struct GoogleMapsWebView: UIViewRepresentable {
+    let latitude: Double
+    let longitude: Double
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.scrollView.bounces = false
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        loadLocation(in: webView)
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        if webView.url == nil {
+            loadLocation(in: webView)
+        }
+    }
+
+    private func loadLocation(in webView: WKWebView) {
+        let urlString = String(format: "https://www.google.com/maps/@%.6f,%.6f,15z", latitude, longitude)
+        if let url = URL(string: urlString) {
+            webView.load(URLRequest(url: url))
+        }
+    }
+}
+
 private struct DashboardLiveMapCard: View {
     @Environment(CarPlayStore.self) private var store
     @State private var cameraPosition: MapCameraPosition = .userLocation(followsHeading: true, fallback: .automatic)
@@ -32,23 +62,30 @@ private struct DashboardLiveMapCard: View {
         let nav = store.locationNav
 
         ZStack {
-            Map(position: $cameraPosition) {
-                UserAnnotation()
-                if let route = nav.activeRoute {
-                    MapPolyline(route.polyline)
-                        .stroke(.blue, lineWidth: 7)
+            if store.mapProvider == .google {
+                GoogleMapsWebView(
+                    latitude: nav.userLocation?.coordinate.latitude ?? 31.9539,
+                    longitude: nav.userLocation?.coordinate.longitude ?? 35.9106
+                )
+            } else {
+                Map(position: $cameraPosition) {
+                    UserAnnotation()
+                    if let route = nav.activeRoute {
+                        MapPolyline(route.polyline)
+                            .stroke(.blue, lineWidth: 7)
+                    }
+                    if let dest = nav.destinationItem {
+                        Marker(dest.name ?? "Destination", coordinate: dest.placemark.coordinate)
+                            .tint(.red)
+                    }
                 }
-                if let dest = nav.destinationItem {
-                    Marker(dest.name ?? "Destination", coordinate: dest.placemark.coordinate)
-                        .tint(.red)
-                }
+                .mapStyle(.standard(elevation: .realistic))
             }
-            .mapStyle(.standard(elevation: .realistic))
 
             VStack {
-                // Top Banner: Real Turn-by-Turn or Live GPS Speed
-                HStack(spacing: 10) {
-                    if nav.activeRoute != nil {
+                // Top Banner: Real Turn-by-Turn or Live GPS + Apple/Google Toggle
+                HStack(spacing: 8) {
+                    if store.mapProvider == .apple && nav.activeRoute != nil {
                         Image(systemName: "arrow.turn.up.right")
                             .font(.system(size: 20, weight: .bold))
                             .foregroundStyle(.white)
@@ -65,32 +102,39 @@ private struct DashboardLiveMapCard: View {
                                 .lineLimit(1)
                         }
                     } else {
-                        Image(systemName: "location.fill")
-                            .font(.system(size: 18, weight: .bold))
+                        Image(systemName: store.mapProvider == .google ? "map.fill" : "location.fill")
+                            .font(.system(size: 16, weight: .bold))
                             .foregroundStyle(.white)
-                            .frame(width: 38, height: 38)
-                            .background(Color.blue, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .frame(width: 34, height: 34)
+                            .background(store.mapProvider == .google ? Color.green : Color.blue, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Live GPS Ready")
-                                .font(.subheadline.bold())
-                                .foregroundStyle(.white)
-                            Text("Tap Maps to search any destination")
-                                .font(.caption2)
-                                .foregroundStyle(.white.opacity(0.8))
-                        }
+                        Text(store.mapProvider.rawValue)
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.white)
                     }
                     Spacer()
-                    Button("Maps") {
-                        store.activeRoute = .maps
+
+                    Button(store.mapProvider == .google ? "Apple" : "Google") {
+                        store.mapProvider = (store.mapProvider == .google) ? .apple : .google
                     }
                     .font(.caption.bold())
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(.white.opacity(0.18), in: Capsule())
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.white.opacity(0.2), in: Capsule())
+
+                    if store.mapProvider == .apple {
+                        Button("Expand") {
+                            store.activeRoute = .maps
+                        }
+                        .font(.caption.bold())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(.white.opacity(0.18), in: Capsule())
+                    }
                 }
-                .padding(10)
+                .padding(9)
                 .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .padding(10)
 
