@@ -24,6 +24,25 @@ enum MapProvider: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum RightPanelMode: String, CaseIterable, Identifiable {
+    case split = "Split"
+    case music = "Music"
+    case phone = "Phone"
+    case apps = "Apps"
+    case calendar = "Calendar"
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .split:    return "rectangle.split.1x2.fill"
+        case .music:    return "music.note"
+        case .phone:    return "phone.fill"
+        case .apps:     return "square.grid.2x2.fill"
+        case .calendar: return "calendar"
+        }
+    }
+}
+
 enum WallpaperStyle: String, CaseIterable, Identifiable {
     case midnight = "Midnight"
     case sunset = "Sunset"
@@ -59,9 +78,14 @@ final class CarPlayStore {
     var isDarkMode: Bool = true
     var wallpaper: WallpaperStyle = .midnight
     var driverSide: DriverSide = .left
-    var mapProvider: MapProvider = .apple {
+    var mapProvider: MapProvider = .google {
         didSet {
             UserDefaults.standard.set(mapProvider.rawValue, forKey: "CarPlayMapProvider")
+        }
+    }
+    var rightPanelMode: RightPanelMode = .split {
+        didSet {
+            UserDefaults.standard.set(rightPanelMode.rawValue, forKey: "CarPlayRightPanelMode")
         }
     }
     var keepScreenAwake: Bool = true
@@ -107,6 +131,10 @@ final class CarPlayStore {
         if let savedProvider = UserDefaults.standard.string(forKey: "CarPlayMapProvider"),
            let provider = MapProvider(rawValue: savedProvider) {
             mapProvider = provider
+        }
+        if let savedRight = UserDefaults.standard.string(forKey: "CarPlayRightPanelMode"),
+           let mode = RightPanelMode(rawValue: savedRight) {
+            rightPanelMode = mode
         }
     }
 

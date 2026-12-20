@@ -14,14 +14,236 @@ struct DashboardView: View {
                 DashboardLiveMapCard()
                     .frame(width: isCompact ? geo.size.width * 0.54 : geo.size.width * 0.58)
 
-                // Right: Quick Nearby Search + Real Now Playing
-                VStack(spacing: 12) {
+                // Right: User-Selectable Half-Screen Panel
+                RightHalfPanelView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+    }
+}
+
+private struct RightHalfPanelView: View {
+    @Environment(CarPlayStore.self) private var store
+
+    var body: some View {
+        VStack(spacing: 10) {
+            // 1-Tap Panel Switcher Bar
+            HStack(spacing: 4) {
+                ForEach(RightPanelMode.allCases) { mode in
+                    let active = store.rightPanelMode == mode
+                    Button {
+                        store.rightPanelMode = mode
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: mode.icon)
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(mode.rawValue)
+                                .font(.caption2.bold())
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 7)
+                        .foregroundStyle(active ? .white : .secondary)
+                        .background(active ? Color.blue : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(4)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(.primary.opacity(0.12), lineWidth: 1))
+
+            // Selected Right-Half Content
+            switch store.rightPanelMode {
+            case .split:
+                VStack(spacing: 10) {
                     QuickNearbySearchCard()
                     RealNowPlayingCard()
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .music:
+                RealNowPlayingCard()
+            case .phone:
+                CompactPhoneWidgetCard()
+            case .apps:
+                CompactAppsWidgetCard()
+            case .calendar:
+                CompactCalendarWidgetCard()
             }
         }
+    }
+}
+
+private struct CompactPhoneWidgetCard: View {
+    @Environment(CarPlayStore.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Quick Call", systemImage: "phone.fill")
+                    .font(.caption.bold())
+                    .foregroundStyle(.green)
+                Spacer()
+                Button("Keypad") {
+                    store.activeRoute = .phone
+                }
+                .font(.caption.bold())
+                .foregroundStyle(.blue)
+            }
+
+            if store.pim.contacts.isEmpty {
+                VStack(spacing: 8) {
+                    Text(store.pim.contactsError ?? "Tap Reload to load your iPhone contacts.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button("Load Contacts") {
+                        store.pim.loadContacts()
+                    }
+                    .font(.caption.bold())
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.primary.opacity(0.12), in: Capsule())
+                    .buttonStyle(.plain)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(store.pim.contacts.prefix(15)) { contact in
+                            Button {
+                                store.pim.placeRealCall(phoneNumber: contact.phoneNumber)
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text(contact.initials)
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.white)
+                                        .frame(width: 32, height: 32)
+                                        .background(Color.blue.gradient, in: Circle())
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(contact.fullName).font(.caption.bold()).lineLimit(1)
+                                        Text(contact.phoneNumber).font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "phone.fill")
+                                        .font(.caption2)
+                                        .foregroundStyle(.green)
+                                }
+                                .padding(8)
+                                .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.primary.opacity(0.12), lineWidth: 1))
+        .onAppear {
+            if store.pim.contacts.isEmpty { store.pim.loadContacts() }
+        }
+    }
+}
+
+private struct CompactAppsWidgetCard: View {
+    @Environment(CarPlayStore.self) private var store
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Quick Apps", systemImage: "square.grid.2x2.fill")
+                    .font(.caption.bold())
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button("Customize") {
+                    store.activeRoute = .settings
+                }
+                .font(.caption.bold())
+                .foregroundStyle(.blue)
+            }
+
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(store.enabledExternalApps) { app in
+                        Button {
+                            if app.id == "gmaps" {
+                                store.mapProvider = .google
+                            } else {
+                                store.media.openExternalApp(app.scheme)
+                            }
+                        } label: {
+                            VStack(spacing: 5) {
+                                Image(systemName: app.icon)
+                                    .font(.system(size: 20, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 46, height: 46)
+                                    .background(
+                                        LinearGradient(colors: app.colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                                        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    )
+                                Text(app.name)
+                                    .font(.caption2.weight(.medium))
+                                    .lineLimit(1)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.primary.opacity(0.12), lineWidth: 1))
+    }
+}
+
+private struct CompactCalendarWidgetCard: View {
+    @Environment(CarPlayStore.self) private var store
+
+    private func formatEventTime(_ date: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "E, h:mm a"
+        return f.string(from: date)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Upcoming Events", systemImage: "calendar")
+                .font(.caption.bold())
+                .foregroundStyle(.red)
+
+            if store.pim.events.isEmpty {
+                Text("No upcoming events in the next 3 days.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        ForEach(store.pim.events.prefix(6)) { ev in
+                            HStack(spacing: 8) {
+                                RoundedRectangle(cornerRadius: 3).fill(Color.blue).frame(width: 4, height: 32)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(ev.title).font(.caption.bold()).lineLimit(1)
+                                    Text(formatEventTime(ev.startDate)).font(.caption2).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                            }
+                            .padding(8)
+                            .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(.primary.opacity(0.12), lineWidth: 1))
+        .onAppear { store.pim.loadCalendarEvents() }
     }
 }
 
